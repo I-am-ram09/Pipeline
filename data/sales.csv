@@ -1,0 +1,16 @@
+order_id,region,product,amount
+1001,North,Laptop,1200
+1002,South,Phone,650
+1003,North,Phone,700
+1004,East,Tablet,400
+1005,West,Laptop,1150
+1006,South,Laptop,1300
+1007,East,Phone,620
+1008,North,Tablet,380
+1009,West,Phone,610
+1010,South,Tablet,420
+1011,North,Laptop,1250
+1012,East,Laptop,1180
+1013,West,Tablet,390
+1014,South,Phone,680
+1015,East,Tablet,410

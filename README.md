@@ -1,14 +1,20 @@
 # Pipeline
 
-A small, dependency-free Java library for processing tabular data. You read records from a CSV or JSON Lines file, pass them through a chain of steps (filter, transform, sort, group and aggregate, top N), and write the result out. New steps can be added without changing existing code.
+![CI](https://github.com/I-am-ram09/Pipeline/actions/workflows/ci.yml/badge.svg)
+
+A small, dependency-free Java library for processing tabular data. You read records from a CSV or JSON Lines file, pass them through a chain of steps (filter, transform, sort, group and aggregate, remove duplicates, top N), and write the result out. New steps can be added without changing existing code.
 
 Built with Java 17, JUnit 5 and Mockito. No runtime dependencies.
+
+## Requirements
+
+- Java 17 or newer
+- Maven 3.9 or newer
 
 ## Quick start
 
 ```bash
 mvn -B verify                      # compile and run all tests
-mvn -q compile
 
 # Total sales per region, top 3:
 java -cp target/classes com.ram.pipeline.App data/sales.csv region amount SUM 3
@@ -32,6 +38,7 @@ Example output:
 
 ```java
 Pipeline pipeline = Pipeline.builder()
+        .distinct("order_id")                         // drop duplicate orders
         .filterGreaterThan("amount", 500)
         .groupBy("region", Aggregation.SUM, "amount")
         .top("sum_amount", 3)
@@ -57,28 +64,29 @@ I deliberately did not use Singleton. Nothing in this project needs exactly one 
 
 ## Complexity
 
-n is the number of records, g the number of distinct groups, k the value of N in top N.
+n is the number of records, g the number of distinct groups, d the number of distinct keys, and k the value of N in top N.
 
 | Step | Time | Extra space | Notes |
 |---|---|---|---|
 | Filter, Map | O(n) | O(n) | Stateless, so they can run in parallel chunks |
 | Sort | O(n log n) | O(n) | Stable sort on a copy |
 | Group and aggregate | O(n) | O(g) | One pass using a `LinkedHashMap` |
+| Distinct | O(n) | O(d) | One pass using a `HashSet` of keys, keeps the first occurrence and the original order |
 | Top N | O(n log k) | O(k) | Min-heap of size k, faster than a full sort when k is much smaller than n |
 
 ## Parallel execution
 
-`runParallel(input, threads, chunkSize)` splits the data into chunks, applies consecutive stateless steps (filter, map) to the chunks on a thread pool, and joins the results back in the original order. Steps that need all records at once (sort, group, top N) run on one thread. The result is always identical to `run`, and a test checks this.
+`runParallel(input, threads, chunkSize)` splits the data into chunks, applies consecutive stateless steps (filter, map) to the chunks on a thread pool, and joins the results back in the original order. Steps that need all records at once (sort, group, distinct, top N) run on one thread. The result is always identical to `run`, and a test checks this.
 
-How much faster it is depends on how many CPU cores your machine has and how heavy the step is. Run `Benchmark` on your own machine and quote your own numbers.
+How much faster it is depends on how many CPU cores your machine has and how heavy the step is. Run `Benchmark` on your own machine to see your own numbers.
 
 ## Tests
 
-57 tests cover the following:
-- record behaviour, number formatting
+68 tests cover the following:
+- record behaviour and number formatting
 - the CSV reader and writer, including quotes, blank lines and malformed rows
 - the hand-written JSON parser, including escapes and invalid input
-- every step, including empty input, ties and stability
+- every step, including empty input, ties, stability and duplicate removal
 - pipeline ordering, the builder, and error handling
 - the Observer notifications, using Mockito mocks
 - parallel results matching sequential results, order preservation and error propagation
@@ -89,5 +97,5 @@ GitHub Actions runs the tests on every push (`.github/workflows/ci.yml`).
 
 - CSV fields cannot contain line breaks, and JSON Lines objects must be flat (no nested values).
 - Everything is held in memory. Streaming very large files would need a different `Step` contract.
-- Parallelism applies only to stateless steps. A parallel group-by (partial aggregates merged at the end) would be a natural extension.
+- Parallelism applies only to stateless steps (filter and map). A parallel group-by (partial aggregates merged at the end) would be a natural extension.
 - A REST endpoint wrapping the pipeline would be a good next feature.

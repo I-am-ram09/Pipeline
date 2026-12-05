@@ -1,6 +1,7 @@
 package com.ram.pipeline.core;
 
 import com.ram.pipeline.model.DataRecord;
+import com.ram.pipeline.step.DistinctStep;
 import com.ram.pipeline.step.FilterStep;
 import com.ram.pipeline.step.GroupAggregateStep;
 import com.ram.pipeline.step.GroupAggregateStep.Aggregation;
@@ -146,6 +147,11 @@ public final class Pipeline {
 
         public Builder groupBy(String groupField, Aggregation aggregation, String valueField) {
             return step(new GroupAggregateStep(groupField, aggregation, valueField));
+        }
+
+        /** Removes duplicate records, keeping the first of each. No fields means whole-record comparison. */
+        public Builder distinct(String... keyFields) {
+            return step(new DistinctStep(keyFields));
         }
 
         public Builder top(String field, int n) {
